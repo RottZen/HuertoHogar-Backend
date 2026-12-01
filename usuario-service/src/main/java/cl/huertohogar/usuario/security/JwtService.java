@@ -42,6 +42,10 @@ public class JwtService {
         return claims(token).getSubject();
     }
 
+    public String role(String token) {
+        return claims(token).get("role", String.class);
+    }
+
     public boolean isValid(String token, UserDetails usuario) {
         Claims reclamosToken = claims(token);
         return reclamosToken.getSubject().equals(usuario.getUsername())

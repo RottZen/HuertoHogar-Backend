@@ -7,6 +7,7 @@ import cl.huertohogar.usuario.dto.UsuarioResponse;
 import cl.huertohogar.usuario.service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,5 +29,10 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest req) {
         return service.login(req);
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh(Authentication auth) {
+        return service.renovarToken(auth.getName());
     }
 }

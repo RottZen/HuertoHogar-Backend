@@ -80,7 +80,7 @@ public class PedidoService {
         Pedido guardado;
         try {
             for (Map.Entry<Long, Integer> e : cantidades.entrySet()) {
-                productoClient.ajustarStock(e.getKey(), -e.getValue());
+                productoClient.ajustarStock(e.getKey(), -e.getValue(), authHeader);
                 descontados.put(e.getKey(), e.getValue());
             }
             guardado = repo.save(pedido);
@@ -89,7 +89,7 @@ public class PedidoService {
         } catch (RuntimeException ex) {
             descontados.forEach((id, cant) -> {
                 try {
-                    productoClient.ajustarStock(id, cant);
+                    productoClient.ajustarStock(id, cant, authHeader);
                 } catch (RuntimeException ignorada) {
                     log.error("No se pudo devolver el stock del producto {}", id);
                 }

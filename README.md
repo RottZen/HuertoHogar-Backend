@@ -1,105 +1,84 @@
 # HuertoHogar - Backend (Spring Boot, 3 microservicios)
 
-Backend para el frontend React `traiganmen_al_json_optimized`. Los campos del JSON
-(`name`, `price`, `image`, `role`...) calzan con lo que ya usa el front.
+Backend RESTful con Spring Boot 3.5 (Java 17) para el frontend React de HuertoHogar.
 
-| Servicio | Puerto | Base de datos | Responsabilidad |
+| Servicio | Puerto | Base de datos (AWS RDS MySQL) | Responsabilidad |
 |---|---|---|---|
-| `producto-service` | **8080** | `huertohogar_productos` | Catálogo, CRUD del admin, stock |
-| `usuario-service` | 8081 | `huertohogar_usuarios` | Registro, login, perfil, HuertoPuntos |
-| `pedido-service` | 8082 | `huertohogar_pedidos` | Confirmar pedido, seguimiento, historial |
-
-`producto-service` usa el 8080 porque `ProductContext.jsx` ya apunta a `http://localhost:8080/api/productos`.
+| `producto-service` | 8080 | `huertohogar_productos` | Catalogo, CRUD de administrador, ajuste de stock |
+| `usuario-service` | 8081 | `huertohogar_usuarios` | Registro, login JWT, renovacion de token, perfil, HuertoPuntos |
+| `pedido-service` | 8082 | `huertohogar_pedidos` | Creacion de pedidos, validacion de stock, seguimiento, historial |
 
 ## Requisitos
 - JDK 17 o superior
-- Maven 3.9+ (o abrir cada carpeta en IntelliJ / VS Code / STS)
-- Nada más para probar el catálogo: `producto-service` usa H2 (archivo local `./data`) por defecto.
-- MySQL 8 local o AWS RDS **solo si defines `DB_URL`** (usuario-service y pedido-service siguen usando MySQL).
+- Maven 3.9+
+- Acceso a la instancia MySQL en AWS RDS (o MySQL 8 local usando variables de entorno)
 
-## Configuración (variables de entorno)
-Cada servicio lee lo mismo; no hay claves escritas en el código.
+## Configuracion de Base de Datos y Seguridad
+Los 3 microservicios vienen configurados por defecto para conectarse a AWS RDS (`huertohogar.cyr0rif3v4m6.us-east-1.rds.amazonaws.com:3306`) y permiten sobrescribir credenciales por variables de entorno:
 
-| Variable | Default | Ejemplo RDS |
+| Variable | Default | Descripcion |
 |---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3306/huertohogar_<servicio>?createDatabaseIfNotExist=true...` | `jdbc:mysql://TU-ENDPOINT.rds.amazonaws.com:3306/huertohogar_productos` |
-| `DB_USER` | `root` | `admin` |
-| `DB_PASSWORD` | (vacío) | tu clave |
-| `CORS_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` | URL del front |
-| `PRODUCTO_URL` / `USUARIO_URL` | `http://localhost:8080` / `:8081` | (solo pedido-service) |
+| `DB_URL` | `jdbc:mysql://huertohogar.cyr0rif3v4m6.us-east-1.rds.amazonaws.com:3306/huertohogar_<servicio>...` | Cadena JDBC |
+| `DB_USER` | `admin` | Usuario de base de datos |
+| `DB_PASSWORD` | `admin123` | Contrasena de base de datos |
+| `JWT_SECRET` | Clave HMAC-SHA256 compartida (32+ bytes) | Secreto para firmar y validar tokens JWT |
+| `CORS_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` | Origenes permitidos para el frontend |
+| `PRODUCTO_URL` / `USUARIO_URL` | `http://localhost:8080` / `:8081` | URLs internas usadas por `pedido-service` |
 
-En RDS: el Security Group debe permitir el puerto 3306 desde tu IP, y las 3 bases
-(`huertohogar_productos`, `huertohogar_usuarios`, `huertohogar_pedidos`) se pueden
-crear a mano o con `createDatabaseIfNotExist=true` en la URL.
-
-## Cómo levantarlo
-Cada uno en su terminal, en este orden:
+## Como levantarlo
+Ejecutar cada microservicio en una terminal separada, en el siguiente orden:
 
 ```bash
 cd producto-service && mvn spring-boot:run
 cd usuario-service  && mvn spring-boot:run
-cd pedido-service   && mvn spring-boot:run   # necesita a los otros dos arriba
+cd pedido-service   && mvn spring-boot:run
 ```
-Las tablas se crean solas (`ddl-auto=update`) y se cargan datos de prueba la primera vez.
 
-## Datos de prueba
-- Productos: los 9 de `datos.js` (FR001...PL001)
-- `admin@huertohogar.cl` / `admin123` (role `admin`)
-- `cliente@correo.com` / `cliente123` (role `user`, id 2, 250 puntos)
-- Pedidos `HH-1001`, `HH-1002`, `HH-1003` (los del seguimiento de demo)
+Las tablas se crean automaticamente mediante Hibernate (`ddl-auto=update`) y `DataLoader` carga los datos iniciales de prueba la primera vez.
 
-## Endpoints
+## Datos de prueba iniciales
+- Productos: 9 productos del catalogo (`FR001` a `PL001`).
+- Administrador: `admin@huertohogar.cl` / `admin123` (rol `admin`)
+- Vendedor: `vendedor@huertohogar.cl` / `vendedor123` (rol `vendedor`)
+- Cliente: `cliente@correo.com` / `cliente123` (rol `user`, 250 puntos)
+- Pedidos demo: `HH-1001`, `HH-1002`, `HH-1003`
+
+## Endpoints API REST (v1) y Swagger UI
+Cada microservicio expone su documentacion interactiva en `/swagger-ui/index.html` con soporte para autorizacion `Bearer <JWT>`.
 
 ### producto-service (:8080)
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/productos?categoria=frutas&buscar=manz` | Lista (filtros opcionales) |
-| GET | `/api/productos/{id}` | Detalle |
-| POST | `/api/productos` | Crear (409 si el código existe) |
-| PUT | `/api/productos/{id}` | Editar (parcial) |
-| DELETE | `/api/productos/{id}` | Eliminar (204) |
-| PATCH | `/api/productos/{id}/stock` | `{"delta": -2}` descuenta; 409 si no alcanza |
+| Metodo | Ruta | Acceso | Descripcion |
+|---|---|---|---|
+| GET | `/api/v1/productos?categoria=&buscar=` | Publico | Listar catalogo con filtros opcionales |
+| GET | `/api/v1/productos/{id}` | Publico | Obtener detalle de un producto |
+| POST | `/api/v1/productos` | JWT (`ADMIN`) | Crear producto |
+| PUT | `/api/v1/productos/{id}` | JWT (`ADMIN`) | Actualizar producto |
+| DELETE | `/api/v1/productos/{id}` | JWT (`ADMIN`) | Eliminar producto |
+| PATCH | `/api/v1/productos/{id}/stock` | JWT (Autenticado) | Descontar o reponer stock |
 
 ### usuario-service (:8081)
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | `/api/auth/register` | `{name,email,password}` → rol `user`, 50 puntos |
-| POST | `/api/auth/login` | `{email,password}` → usuario (401 si falla) |
-| GET | `/api/usuarios/{id}` | Perfil |
-| PUT | `/api/usuarios/{id}` | `{name,phone,address,city}` |
-| PATCH | `/api/usuarios/{id}/puntos` | `{"delta": 120}` |
+| Metodo | Ruta | Acceso | Descripcion |
+|---|---|---|---|
+| POST | `/api/v1/auth/register` | Publico | Registrar cliente (rol `user`, 50 puntos) |
+| POST | `/api/v1/auth/login` | Publico | Iniciar sesion y obtener token JWT |
+| POST | `/api/v1/auth/refresh` | JWT (Autenticado) | Renovar token JWT y datos de sesion |
+| GET | `/api/v1/usuarios/{id}` | JWT (Propietario o `ADMIN`) | Consultar perfil |
+| PUT | `/api/v1/usuarios/{id}` | JWT (Propietario o `ADMIN`) | Actualizar perfil |
+| PATCH | `/api/v1/usuarios/{id}/puntos` | JWT (Propietario o `ADMIN`) | Ajustar HuertoPuntos |
 
 ### pedido-service (:8082)
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | `/api/pedidos` | `{usuarioId, items:[{productoId, quantity}]}` |
-| GET | `/api/pedidos/{codigo}` | Seguimiento (`HH-1001`) |
-| GET | `/api/pedidos?usuarioId=2` | Historial del usuario |
-| PUT | `/api/pedidos/{codigo}/estado` | `{"estado": 2}` (0 a 3) |
+| Metodo | Ruta | Acceso | Descripcion |
+|---|---|---|---|
+| POST | `/api/v1/pedidos` | JWT (Autenticado) | Confirmar pedido, descontar stock y sumar 10% en puntos |
+| GET | `/api/v1/pedidos/{codigo}` | Publico | Seguimiento de pedido por codigo (`HH-1001`) |
+| GET | `/api/v1/pedidos?usuarioId=` | JWT (`ADMIN`/`VENDEDOR` para listado completo) | Historial por usuario o listado total |
+| PUT | `/api/v1/pedidos/{codigo}/estado` | JWT (`ADMIN`) | Cambiar estado de la orden (0 a 3) |
 
-Al crear un pedido, el servidor lee los precios desde producto-service (no confía en
-el precio del navegador), descuenta stock y suma el 10 % del total en puntos.
+## Pruebas unitarias
+Cada microservicio incluye pruebas JUnit 5 + Mockito en `src/test/java/` para verificar la logica de negocio:
 
-## Pruebas rápidas (curl)
 ```bash
-curl http://localhost:8080/api/productos
-curl -X POST http://localhost:8081/api/auth/login -H "Content-Type: application/json" \
-     -d '{"email":"cliente@correo.com","password":"cliente123"}'
-curl -X POST http://localhost:8082/api/pedidos -H "Content-Type: application/json" \
-     -d '{"usuarioId":2,"items":[{"productoId":1,"quantity":2},{"productoId":9,"quantity":1}]}'
-curl http://localhost:8082/api/pedidos/HH-1001
+cd producto-service && mvn test
+cd usuario-service  && mvn test
+cd pedido-service   && mvn test
 ```
-
-## Conectar el frontend
-- **Productos / Admin**: ya funciona sin cambios (`ProductContext.jsx` usa `/api/productos`).
-- **Login y registro** (`AuthContext.jsx`): cambiar el mock por `POST :8081/api/auth/login` y `/register`.
-  El objeto que devuelve ya trae `role: 'admin' | 'user'`.
-- **Carrito** (`handleConfirm`): `POST :8082/api/pedidos` con `items: cart.map(i => ({ productoId: i.id, quantity: i.quantity }))`.
-- **Seguimiento**: reemplazar `pedidosOriginales` por `GET :8082/api/pedidos/{codigo}`.
-- **Perfil**: `GET/PUT :8081/api/usuarios/{id}` y `GET :8082/api/pedidos?usuarioId={id}`.
-
-## Limitaciones conocidas
-- No hay JWT: los endpoints de escritura (CRUD de productos, cambio de estado) están abiertos;
-  el control de admin está solo en el front. Siguiente paso natural: Spring Security + JWT.
-- La actualización de stock entre servicios no es una transacción distribuida: si una llamada
-  falla se intenta devolver el stock descontado, pero no hay garantía total.

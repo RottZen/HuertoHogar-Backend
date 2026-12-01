@@ -37,11 +37,14 @@ public class ProductoClient {
     }
 
     /** delta negativo descuenta stock, positivo lo devuelve. */
-    public void ajustarStock(Long id, int delta) {
+    public void ajustarStock(Long id, int delta, String authHeader) {
         try {
-            client.patch().uri("/api/v1/productos/{id}/stock", id)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new DeltaRequest(delta))
+            var spec = client.patch().uri("/api/v1/productos/{id}/stock", id)
+                    .contentType(MediaType.APPLICATION_JSON);
+            if (authHeader != null && !authHeader.isBlank()) {
+                spec = spec.header("Authorization", authHeader);
+            }
+            spec.body(new DeltaRequest(delta))
                     .retrieve()
                     .toBodilessEntity();
         } catch (HttpClientErrorException.Conflict e) {

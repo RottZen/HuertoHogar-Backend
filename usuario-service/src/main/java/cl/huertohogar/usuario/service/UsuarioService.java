@@ -48,6 +48,18 @@ public class UsuarioService {
                 .filter(us -> encoder.matches(req.password(), us.getPassword()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Correo o contrasena incorrectos"));
+        return emitirAuthResponse(u);
+    }
+
+    /** Renueva el token JWT del usuario ya autenticado. */
+    public AuthResponse renovarToken(String email) {
+        Usuario u = repo.findByEmail(normalizar(email))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Usuario no encontrado"));
+        return emitirAuthResponse(u);
+    }
+
+    private AuthResponse emitirAuthResponse(Usuario u) {
         String token = jwtService.issue(u.getEmail(), u.getRole());
         return new AuthResponse(token, u.getId(), u.getName(), u.getEmail(), u.getRole(), u.getPuntos());
     }

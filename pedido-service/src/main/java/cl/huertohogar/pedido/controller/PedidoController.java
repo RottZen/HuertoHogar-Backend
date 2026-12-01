@@ -6,7 +6,9 @@ import cl.huertohogar.pedido.dto.PedidoResponse;
 import cl.huertohogar.pedido.service.PedidoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -27,15 +29,19 @@ public class PedidoController {
         return service.crear(req, authHeader);
     }
 
-    // Seguimiento (Seguimiento.jsx): GET /api/pedidos/HH-1001
+    // Seguimiento (Seguimiento.jsx): GET /api/v1/pedidos/HH-1001
     @GetMapping("/{codigo}")
     public PedidoResponse obtener(@PathVariable String codigo) {
         return service.obtenerPorCodigo(codigo);
     }
 
-    // Historial de compras (Perfil.jsx): GET /api/pedidos?usuarioId=2
+    // Historial de compras (Perfil.jsx): GET /api/v1/pedidos?usuarioId=2
     @GetMapping
-    public List<PedidoResponse> historial(@RequestParam(required = false) Long usuarioId) {
+    public List<PedidoResponse> historial(@RequestParam(required = false) Long usuarioId, Authentication auth) {
+        if (usuarioId == null && !tieneRolGestion(auth)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo administradores o vendedores pueden listar todas las ordenes");
+        }
         return service.historial(usuarioId);
     }
 
@@ -43,5 +49,13 @@ public class PedidoController {
     @PutMapping("/{codigo}/estado")
     public PedidoResponse cambiarEstado(@PathVariable String codigo, @Valid @RequestBody EstadoRequest req) {
         return service.cambiarEstado(codigo, req.estado());
+    }
+
+    private boolean tieneRolGestion(Authentication auth) {
+        if (auth == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_VENDEDOR"));
     }
 }
