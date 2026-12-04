@@ -35,6 +35,10 @@ public class UsuarioClient {
             spec.retrieve().toBodilessEntity();
         } catch (HttpClientErrorException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El usuario " + usuarioId + " no existe");
+        } catch (HttpClientErrorException.Forbidden e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para acceder a este usuario");
+        } catch (HttpClientErrorException.Unauthorized e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token JWT invalido o expirado");
         } catch (RestClientException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "usuario-service no responde");
         }

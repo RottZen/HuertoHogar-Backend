@@ -82,3 +82,12 @@ cd producto-service && mvn test
 cd usuario-service  && mvn test
 cd pedido-service   && mvn test
 ```
+
+## Configuracion de NGINX (Reverse Proxy + Swagger UI)
+El archivo [`nginx/huertohogar.conf`](nginx/huertohogar.conf) configura NGINX como proxy inverso para el frontend (`dist/`), las rutas `/api/v1/*` y los bloques `location /swagger-ui/` y `/v3/api-docs` (incluyendo rutas por servicio `/productos/swagger-ui/`, `/usuarios/swagger-ui/` y `/pedidos/swagger-ui/`):
+
+```bash
+sudo cp nginx/huertohogar.conf /etc/nginx/sites-available/huertohogar
+sudo ln -sf /etc/nginx/sites-available/huertohogar /etc/nginx/sites-enabled/huertohogar
+sudo nginx -t && sudo systemctl reload nginx
+```

@@ -11,6 +11,7 @@ import cl.huertohogar.pedido.model.Pedido;
 import cl.huertohogar.pedido.repository.PedidoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -113,8 +114,14 @@ public class PedidoService {
         return PedidoResponse.from(buscar(codigo), 0);
     }
 
+    public void validarPropietarioHistorial(Long usuarioId, String authHeader) {
+        usuarioClient.verificarExiste(usuarioId, authHeader);
+    }
+
     public List<PedidoResponse> historial(Long usuarioId) {
-        List<Pedido> pedidos = (usuarioId != null) ? repo.findByUsuarioIdOrderByFechaPedidoDescIdDesc(usuarioId) : repo.findAll();
+        List<Pedido> pedidos = (usuarioId != null)
+                ? repo.findByUsuarioIdOrderByFechaPedidoDescIdDesc(usuarioId)
+                : repo.findAll(Sort.by(Sort.Direction.DESC, "fechaPedido", "id"));
         return pedidos.stream()
                 .map(p -> PedidoResponse.from(p, 0))
                 .toList();

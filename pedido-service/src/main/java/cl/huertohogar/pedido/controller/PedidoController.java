@@ -37,10 +37,15 @@ public class PedidoController {
 
     // Historial de compras (Perfil.jsx): GET /api/v1/pedidos?usuarioId=2
     @GetMapping
-    public List<PedidoResponse> historial(@RequestParam(required = false) Long usuarioId, Authentication auth) {
+    public List<PedidoResponse> historial(@RequestParam(required = false) Long usuarioId,
+                                          Authentication auth,
+                                          @RequestHeader(value = "Authorization", required = false) String authHeader) {
         if (usuarioId == null && !tieneRolGestion(auth)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Solo administradores o vendedores pueden listar todas las ordenes");
+        }
+        if (usuarioId != null && !tieneRolGestion(auth)) {
+            service.validarPropietarioHistorial(usuarioId, authHeader);
         }
         return service.historial(usuarioId);
     }
